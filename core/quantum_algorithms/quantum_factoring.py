@@ -1,4 +1,5 @@
 import operator
+import random
 from typing import Callable, Optional
 
 from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
@@ -23,6 +24,9 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
             phase_threshold,
             simulator: bool = False,
             circuit_observer: Optional[Callable[[int, int, QuantumCircuit], None]] = None,
+            shots: int = 256,
+            batch_size: int = 4,
+            use_gpu: bool = False,
     ):
         """
         쇼어의 알고리즘을 이용하여 양자회로를 통해
@@ -30,12 +34,18 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
         :param phase_threshold: 수치적 정밀도 한계 내에서 0이 아닌 유의미한 회전으로 간주되는 RZ게이트의 최소 회전값. 이 임계값보다 작은 회전은 연산 효율화를 위해 무시됩니다.
         :param simulator: 로컬 시뮬레이터(AerSimulator) 사용 여부. False이면 IBM QPU.
         :param circuit_observer: 위수 탐색용 양자회로가 생성될 때마다 호출되는 콜백. (a, N, qc) 를 받는다.
+        :param shots: 회로당 측정 횟수. 연분수 후처리에는 일반적으로 128~256이면 충분하며, IBM QPU 비용은 shots에 선형 비례함.
+        :param batch_size: 한 번의 job에 묶어서 제출할 order-finding 회로 수. IBM QPU에서 job 오버헤드를 줄이기 위함.
+        :param use_gpu: 로컬 시뮬레이터 실행 시 NVIDIA GPU 가속 사용 여부. simulator=True일 때만 효과가 있습니다.
         """
         self.maximum_bits = maximum_bits
         self.quantum_runtime = QuantumRuntime()
         self.phase_threshold = phase_threshold
         self.simulator = simulator
         self.circuit_observer = circuit_observer
+        self.shots = shots
+        self.batch_size = max(1, batch_size)
+        self.use_gpu = use_gpu
         self._result_reg_name = 'result_reg'
 
     def _build_phi_add_circuit(self, base_qubits: int, a: int)->QuantumCircuit:
@@ -236,6 +246,37 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
         qc.measure(range(estimation_qubits_cnt), result_reg)
         return qc
 
+    def _log_metric(self, metric) -> None:
+        usage_seconds = metric.get('usage', {}).get('seconds')
+        timestamps = metric.get('timestamps', {})
+        created = timestamps.get('created')
+        running = timestamps.get('running')
+        finished = timestamps.get('finished')
+        logger.info(
+            f'QPU 실행시간: {usage_seconds}s | created={created}, running={running}, finished={finished}'
+        )
+
+    def _extract_order_from_result(self, a: int, N: int, pub_result) -> Optional[int]:
+        """
+        SamplerV2 PUB 결과에서 측정 카운트를 파싱하여 a^r = 1 (mod N)을 만족하는 위수 r을 추출합니다.
+        """
+        estimation_qubits_cnt = self._get_minimum_qubits_for_high_precision(N)
+        counts = getattr(pub_result.data, self._result_reg_name).get_counts()
+
+        estimated_phases = []
+        for bitstr, freq in counts.items():
+            y = int(bitstr[::-1], 2)
+            estimated_phases.append((y, freq))
+
+        for y, freq in sorted(estimated_phases, key=lambda x: x[1], reverse=True):
+            frac = Fraction(y, 2**estimation_qubits_cnt).limit_denominator(N)
+            estimated_order = frac.denominator
+            logger.debug(f'값: {y}, 빈도: {freq}, 추정된 위수값: {estimated_order}')
+            if estimated_order > 0 and pow(a, estimated_order, N) == 1:
+                logger.debug(f'추정된 위수값: {estimated_order}이 {a}^{estimated_order}=1 (mod {N})을 만족')
+                return estimated_order
+        return None
+
     def find_order(self, a: int, N: int)->int:
         """
         a^r = 1 (mod N)을 만족하는 위수 r을 찾습니다.
@@ -245,8 +286,6 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
         """
         logger.debug(f'{a}^r = 1 (mod {N})을 만족시키는 위수 r 탐색합니다.')
 
-        estimation_qubits_cnt = self._get_minimum_qubits_for_high_precision(N)
-        logger.debug(f'{estimation_qubits_cnt}개의 측정 큐비트를 이용하여 위수를 추정합니다.')
         qc = self._build_ordering_find_qc(a, N)
 
         if self.circuit_observer is not None:
@@ -257,35 +296,82 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
 
         logger.debug('양자회로가 생성되어 실행됩니다.')
 
-        (metric, result) = self.quantum_runtime.run([qc], simulator=self.simulator, shots=1000)[0]
+        (metric, result) = self.quantum_runtime.run(
+            [qc], simulator=self.simulator, shots=self.shots, use_gpu=self.use_gpu
+        )[0]
 
         logger.debug('실행이 완료되었습니다.')
-        usage_seconds = metric.get('usage', {}).get('seconds')
-        timestamps = metric.get('timestamps', {})
-        created = timestamps.get('created')
-        running = timestamps.get('running')
-        finished = timestamps.get('finished')
-        logger.info(
-            f'QPU 실행시간: {usage_seconds}s | created={created}, running={running}, finished={finished}'
-        )
+        self._log_metric(metric)
 
-        counts = getattr(result[0].data, self._result_reg_name).get_counts()
+        return self._extract_order_from_result(a, N, result[0])
 
-        # 측정을 통해 가장 높은 빈도로 나온 값을 얻어냄
-        estimated_phases = []
-        for bitstr, freq in counts.items():
-            y = int(bitstr[::-1], 2)
-            phase = y / (2**estimation_qubits_cnt)
-            estimated_phases.append((phase, y, freq))
+    def _get_factor(self, N: int) -> int:
+        """
+        `FactoringAlgorithm._get_factor`의 양자 배치 버전.
+        여러 a 후보에 대한 order-finding 회로를 한 번의 job으로 묶어 제출하여
+        IBM QPU의 job 오버헤드/큐잉 비용을 절감합니다.
+        """
+        logger.debug(f'{N}의 인수 찾기 실행 (batch_size={self.batch_size})')
 
-        max_continuous_frac_try = 100
-        # 가장 높은 빈도의 위상값부터 탐색
-        for phase, y, freq in sorted(estimated_phases, key=lambda x: x[2], reverse=True):
-            # 연분수 구하기
-            frac = Fraction(y, 2**estimation_qubits_cnt).limit_denominator(N)
-            estimated_order = frac.denominator
-            logger.debug(f'값: {y}, 빈도: {freq}, 추정된 위수값: {estimated_order}')
-            if pow(a, estimated_order, N) == 1:
-                logger.debug(f'추정된 위수값: {estimated_order}이 {a}^{estimated_order}=1 (mod {N})을 만족')
-                return estimated_order
+        if N < 4:
+            logger.debug(f'{N}은 자명한 소수')
+            return N
+        if N % 2 == 0:
+            return 2
+
+        tried: set[int] = set()
+        remaining = 4 * self.get_bits_cnt(N)
+
+        while remaining > 0:
+            # 1) gcd로 사전 필터링된 a 후보 수집
+            candidates: list[int] = []
+            target = min(self.batch_size, remaining)
+            while len(candidates) < target and len(tried) < max(0, N - 3):
+                a = random.randrange(2, N - 1)
+                if a in tried:
+                    continue
+                tried.add(a)
+
+                g = self.gcd(a, N)
+                if g > 1:
+                    logger.debug(f'gcd({a}, {N}) = {g}으로 {N}의 인수 발견')
+                    return g
+                candidates.append(a)
+
+            if not candidates:
+                break
+
+            # 2) 후보별 회로 생성 후 단일 배치로 제출
+            circuits = [self._build_ordering_find_qc(a, N) for a in candidates]
+            if self.circuit_observer is not None:
+                for a, qc in zip(candidates, circuits):
+                    try:
+                        self.circuit_observer(a, N, qc)
+                    except Exception:
+                        logger.exception('circuit_observer 호출 중 오류')
+
+            logger.debug(f'{len(circuits)}개의 order-finding 회로를 배치 제출')
+            results = self.quantum_runtime.run(
+                circuits, simulator=self.simulator, shots=self.shots, use_gpu=self.use_gpu
+            )
+
+            # 3) 각 결과에서 위수를 추출하고 비자명한 인수 시도
+            for a, (metric, result) in zip(candidates, results):
+                self._log_metric(metric)
+                remaining -= 1
+
+                r = self._extract_order_from_result(a, N, result[0])
+                if r is None or r % 2 != 0:
+                    continue
+                x = pow(a, r // 2, N)
+                if x == N - 1:
+                    logger.debug(f'{a}^({r}/2) = N-1 (mod {N})로 자명하므로 건너뜀')
+                    continue
+                for cand in (self.gcd(x - 1, N), self.gcd(x + 1, N)):
+                    cand = int(cand)
+                    logger.debug(f'gcd 검사: {cand}')
+                    if 1 < cand < N:
+                        return cand
+
+        return N
 

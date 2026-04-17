@@ -12,3 +12,8 @@ dependencies = [
     "qiskit-aer>=0.15",
     "textual>=0.83",
 ]
+
+# NVIDIA GPU 가속은 qiskit-aer-gpu 패키지가 필요하지만 cp312까지만 휠을 제공합니다.
+# 본 프로젝트는 Python >=3.14를 요구하므로 extras로 포함할 수 없으며,
+# GPU를 사용하려면 Python 3.10~3.12 환경에서 별도로 설치하세요:
+#   pip install qiskit-aer-gpu

@@ -175,6 +175,7 @@ class RunScreen(Screen):
                 phase_threshold=cfg.phase_threshold,
                 simulator=cfg.use_simulator,
                 circuit_observer=on_circuit,
+                use_gpu=cfg.use_gpu,
             )
             return algo.factor(n)
 

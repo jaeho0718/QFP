@@ -12,6 +12,7 @@ CONFIG_PATH = CONFIG_DIR / "config.json"
 class AppConfig:
     ibm_api_key: str = ""
     use_simulator: bool = True
+    use_gpu: bool = False
     phase_threshold: float = 1e-8
     maximum_bits: int = 16
 

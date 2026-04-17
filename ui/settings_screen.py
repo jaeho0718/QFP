@@ -36,6 +36,10 @@ class SettingsScreen(Screen):
                     yield Label("로컬 시뮬레이터(AerSimulator)로 실행  ", id="sim-label")
                     yield Switch(value=cfg.use_simulator, id="sim-switch")
 
+                with Horizontal():
+                    yield Label("NVIDIA GPU 가속 사용 (qiskit-aer-gpu 필요)  ", id="gpu-label")
+                    yield Switch(value=cfg.use_gpu, id="gpu-switch")
+
                 yield Label("◆ 양자 회로 파라미터", classes="section-title")
 
                 yield Label("Phase threshold (RZ 게이트 무시 임계값)")
@@ -77,6 +81,7 @@ class SettingsScreen(Screen):
 
         api_key = self.query_one("#api-key-input", Input).value.strip()
         use_sim = self.query_one("#sim-switch", Switch).value
+        use_gpu = self.query_one("#gpu-switch", Switch).value
 
         try:
             phase = float(self.query_one("#phase-threshold-input", Input).value)
@@ -94,6 +99,7 @@ class SettingsScreen(Screen):
 
         cfg.ibm_api_key = api_key
         cfg.use_simulator = use_sim
+        cfg.use_gpu = use_gpu
         cfg.phase_threshold = phase
         cfg.maximum_bits = max_bits
         cfg.save()
