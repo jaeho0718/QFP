@@ -2,6 +2,9 @@ from qiskit import QuantumCircuit
 from qiskit_ibm_runtime import QiskitRuntimeService
 from qiskit.transpiler.preset_passmanagers import generate_preset_pass_manager
 from qiskit_ibm_runtime import SamplerV2, Batch
+import logging
+
+logger = logging.getLogger(__name__)
 
 class QuantumRuntime:
     @staticmethod
@@ -12,6 +15,7 @@ class QuantumRuntime:
         :return:
         """
         QiskitRuntimeService.save_account(token, overwrite=True, set_as_default=True)
+        logger.debug('IBM Quantum Cloud API Key 등록완료')
 
     def __init__(self):
         self.service = QiskitRuntimeService()
@@ -46,6 +50,7 @@ class QuantumRuntime:
         :return: [결과값]
         """
         if len(qcs) == 0:
+            logger.debug('전달받은 회로가 없습니다.')
             return None
 
         max_required_qubits = max([qc.num_qubits for qc in qcs])
@@ -54,10 +59,12 @@ class QuantumRuntime:
             backend=backend,
             optimization_level=qc_optimization_level
         )
-
+        logger.debug(f'IBM Quantum device: {backend.name}, max_required_qubits: {max_required_qubits}, use_simulator: {simulator}')
+        logger.debug(f'IBM Quantum status: {backend.status().to_dict()}')
         isa_qcs = pass_manager.run(qcs) # Backend 디바이스에 맞게 회로 변형
 
         if len(isa_qcs) == 1:
+            logger.debug('단일 회로 실행')
             sampler = SamplerV2(backend)
             job = sampler.run(isa_qcs, shots=shots)
             return [(job.metrics(), job.result())]
@@ -66,6 +73,7 @@ class QuantumRuntime:
         jobs = []
         with Batch(backend=backend):
             sampler = SamplerV2()
+            logger.debug(f'{len(isa_qcs)}개의 양자 회로 실행')
             for isa_qc in isa_qcs:
                 job = sampler.run([isa_qc], shots=shots)
                 jobs.append(job)

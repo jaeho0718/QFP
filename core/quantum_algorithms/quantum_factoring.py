@@ -3,10 +3,10 @@ import operator
 from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
 from qiskit.circuit import Gate, AncillaRegister
 
-from core_api.quantum_algorithms.qft import QuantumFourierTransform
-from core_api.quantum_runtime import QuantumRuntime
-from core_api.factoring_class import FactoringAlgorithm
-from core_api.quantum_algorithms.phase_estimation import PhaseEstimation
+from core.quantum_algorithms.qft import QuantumFourierTransform
+from core.quantum_runtime import QuantumRuntime
+from core.factoring_class import FactoringAlgorithm
+from core.quantum_algorithms.phase_estimation import PhaseEstimation
 
 import numpy as np
 import logging

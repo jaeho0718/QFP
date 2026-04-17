@@ -1,7 +1,7 @@
 from qiskit import QuantumCircuit, QuantumRegister
 from qiskit.circuit import Gate, Instruction
 
-from core_api.quantum_algorithms.qft import QuantumFourierTransform
+from core.quantum_algorithms.qft import QuantumFourierTransform
 
 # 위상 추정을 위한 양자 회로를 생성 및 실행합니다.
 class PhaseEstimation:
