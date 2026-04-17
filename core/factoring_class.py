@@ -1,6 +1,9 @@
 import random
 from abc import ABC, abstractmethod
 import numpy as np
+import logging
+
+logger = logging.getLogger(__name__)
 
 class FactoringAlgorithm(ABC):
     @staticmethod
@@ -33,7 +36,10 @@ class FactoringAlgorithm(ABC):
         :param N:
         :return:
         """
+        logger.debug(f'{N}의 인수 찾기 실행')
+
         if N < 4:
+            logger.debug(f'{N}은 자명한 소수')
             return N
         if N % 2 == 0:  # 짝수이면 인수 2 반환
             return 2
@@ -48,16 +54,21 @@ class FactoringAlgorithm(ABC):
 
             g = self.gcd(a, N)
             if g > 1:
+                logger.debug(f'gcd({a}, {N}) = {g}으로 {N}의 인수 발견')
                 return g
 
+            logger.debug(f'{a}^r = 1 (mod {N})을 만족하는 r 찾기 시작')
             r = self.find_order(a, N)
             if r is None or r % 2 != 0:
                 continue
+            logger.debug(f'{a}^r = 1 (mod {N})을 만족하는 {r} 찾음')
             x = pow(a, r // 2, N)
             if x == N - 1:  # trivial 케이스
+                logger.debug(f'{a}^({r}/2) = N-1 (mod {N})로 자명하므로 건너뜀')
                 continue
             for cand in (self.gcd(x - 1, N), self.gcd(x + 1, N)):
                 cand = int(cand)
+                logger.debug(f'gcd({x}-1, {N}) (mod {N}) 검사: {cand}')
                 if 1 < cand < N:
                     return cand
 

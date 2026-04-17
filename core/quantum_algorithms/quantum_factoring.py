@@ -267,6 +267,8 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
             # 연분수 구하기
             frac = Fraction(y, 2**estimation_qubits_cnt).limit_denominator(N)
             estimated_order = frac.denominator
+            logger.debug(f'값: {y}, 빈도: {freq}, 추정된 위수값: {estimated_order}')
             if pow(a, estimated_order, N) == 1:
+                logger.debug(f'추정된 위수값: {estimated_order}이 {a}^{estimated_order}=1 (mod {N})을 만족')
                 return estimated_order
 
