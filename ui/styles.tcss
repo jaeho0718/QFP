@@ -1,0 +1,260 @@
+/* Claude Code CLI 스타일 테마 */
+
+Screen {
+    background: #1a1a1a;
+    color: #e8e8e3;
+}
+
+Header {
+    background: #1a1a1a;
+    color: #d97757;
+    text-style: bold;
+}
+
+Footer {
+    background: #0f0f0f;
+    color: #8a8a84;
+}
+
+#app-banner {
+    width: 100%;
+    padding: 1 2;
+    color: #d97757;
+    text-style: bold;
+    border-bottom: solid #3a3a38;
+}
+
+#menu-container {
+    align: center middle;
+    width: 100%;
+    height: 1fr;
+}
+
+#menu-box {
+    width: 60;
+    padding: 2 3;
+    border: round #d97757;
+    background: #1a1a1a;
+}
+
+#menu-title {
+    color: #d97757;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#menu-hint {
+    color: #8a8a84;
+    margin-top: 1;
+}
+
+ListView {
+    background: #1a1a1a;
+    border: none;
+    padding: 0;
+}
+
+ListView > ListItem {
+    background: #1a1a1a;
+    color: #e8e8e3;
+    padding: 0 2;
+}
+
+ListView > ListItem.--highlight {
+    background: #2d2d2a;
+    color: #d97757;
+    text-style: bold;
+}
+
+ListView:focus > ListItem.--highlight {
+    background: #3a2a22;
+    color: #d97757;
+}
+
+Input {
+    background: #0f0f0f;
+    color: #e8e8e3;
+    border: tall #3a3a38;
+    padding: 0 1;
+}
+
+Input:focus {
+    border: tall #d97757;
+}
+
+Button {
+    background: #2d2d2a;
+    color: #e8e8e3;
+    border: none;
+    margin: 0 1;
+}
+
+Button:focus {
+    background: #d97757;
+    color: #1a1a1a;
+    text-style: bold;
+}
+
+Button.-primary {
+    background: #d97757;
+    color: #1a1a1a;
+    text-style: bold;
+}
+
+Switch {
+    background: #2d2d2a;
+}
+
+Switch.-on {
+    background: #d97757;
+}
+
+ProgressBar > Bar {
+    color: #d97757;
+}
+
+ProgressBar > Bar > .bar--bar {
+    color: #d97757;
+    background: #2d2d2a;
+}
+
+ProgressBar > Bar > .bar--complete {
+    color: #7fb77e;
+}
+
+#run-layout {
+    padding: 1 2;
+    height: 1fr;
+}
+
+#run-input-row {
+    height: auto;
+    margin-bottom: 1;
+}
+
+#run-input-row > Label {
+    width: auto;
+    padding: 1 1 0 0;
+    color: #8a8a84;
+}
+
+#run-input-row > Input {
+    width: 1fr;
+}
+
+#run-input-row > Button {
+    width: auto;
+}
+
+.panel {
+    border: round #3a3a38;
+    padding: 1 2;
+    margin-bottom: 1;
+}
+
+.panel-title {
+    color: #d97757;
+    text-style: bold;
+}
+
+#top-row {
+    height: 18;
+    margin-bottom: 1;
+}
+
+#status-panel {
+    width: 1fr;
+    height: 100%;
+    margin-right: 1;
+}
+
+#log-panel {
+    width: 1fr;
+    height: 100%;
+}
+
+#log-view {
+    height: 1fr;
+    min-height: 4;
+}
+
+#result-label {
+    color: #d97757;
+    text-style: bold;
+    margin-top: 1;
+}
+
+#status-sep {
+    height: 1;
+}
+
+#stage-label {
+    color: #e8e8e3;
+    margin-top: 1;
+    margin-bottom: 1;
+}
+
+#circuit-panel {
+    height: 1fr;
+    min-height: 16;
+}
+
+#circuit-view {
+    background: #0f0f0f;
+    border: none;
+    overflow-x: auto;
+    overflow-y: auto;
+    scrollbar-background: #1a1a1a;
+    scrollbar-color: #3a3a38;
+}
+
+RichLog {
+    background: #0f0f0f;
+    border: none;
+    scrollbar-background: #1a1a1a;
+    scrollbar-color: #3a3a38;
+}
+
+#result-text {
+    color: #7fb77e;
+    text-style: bold;
+}
+
+#settings-layout {
+    padding: 2 3;
+    align: center top;
+}
+
+#settings-form {
+    width: 80;
+    height: auto;
+    border: round #3a3a38;
+    padding: 2 3;
+}
+
+#settings-form Label {
+    color: #8a8a84;
+    margin-top: 1;
+}
+
+#settings-form .section-title {
+    color: #d97757;
+    text-style: bold;
+    margin-top: 1;
+    margin-bottom: 1;
+}
+
+#settings-buttons {
+    margin-top: 2;
+    align-horizontal: right;
+    height: auto;
+}
+
+#settings-status {
+    color: #7fb77e;
+    margin-top: 1;
+}
+
+.error {
+    color: #e57373;
+}

@@ -1,4 +1,5 @@
 import operator
+from typing import Callable, Optional
 
 from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
 from qiskit.circuit import Gate, AncillaRegister
@@ -97,7 +98,7 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
         phi_sub_N_gate = phi_add_N_gate.inverse()
 
         # 제어 큐비트가 1이면 a를 더함
-        qc.append(c_phi_add_a_gate, [ctrl_reg, target_reg])
+        qc.append(c_phi_add_a_gate, [*ctrl_reg, *target_reg])
 
         # 캐리 감지를 위한 MSB비트
         msb_reg_idx = qc.find_bit(target_reg[0]).index
@@ -247,6 +248,12 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
         estimation_qubits_cnt = self._get_minimum_qubits_for_high_precision(N)
         logger.debug(f'{estimation_qubits_cnt}개의 측정 큐비트를 이용하여 위수를 추정합니다.')
         qc = self._build_ordering_find_qc(a, N)
+
+        if self.circuit_observer is not None:
+            try:
+                self.circuit_observer(a, N, qc)
+            except Exception:
+                logger.exception('circuit_observer 호출 중 오류')
 
         logger.debug('양자회로가 생성되어 실행됩니다.')
 
