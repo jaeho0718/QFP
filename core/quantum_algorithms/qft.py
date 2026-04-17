@@ -1,7 +1,6 @@
 from qiskit import QuantumCircuit
 from qiskit.circuit import Gate
 from qiskit.circuit.library import HGate, CPhaseGate
-from qiskit.transpiler.passes.routing.algorithms.types import Swap
 import numpy as np
 
 class QuantumFourierTransform:
@@ -43,10 +42,7 @@ class QuantumFourierTransform:
             target_idx = total_qubits-qubit_idx-1
             if target_idx == qubit_idx:
                 break
-            qft_cq.append(
-                Swap(),
-                [qubit_idx, target_idx]
-            )
+            qft_cq.swap(qubit_idx, target_idx)
 
         return qft_cq
 
@@ -66,7 +62,7 @@ class QuantumFourierTransform:
             target_idx = total_qubits - qubit_idx - 1
             if target_idx == qubit_idx:
                 break
-            iqft_cq.append(Swap(), [qubit_idx, target_idx])
+            iqft_cq.swap(qubit_idx, target_idx)
 
         for control_idx in range(total_qubits - 1, -1, -1):
             max_dist = total_qubits - control_idx - 1

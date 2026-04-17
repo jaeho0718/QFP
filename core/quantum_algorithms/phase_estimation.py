@@ -31,23 +31,22 @@ class PhaseEstimation:
         phase_est_cq = QuantumCircuit(estimation_reg, oracle_reg, name=self.name)
         # 각 레지스터 상태 초기화
         phase_est_cq.h(estimation_reg)
-        phase_est_cq.append(oracle_init_op, [oracle_reg])
+        phase_est_cq.append(oracle_init_op, list(oracle_reg))
 
         # 제어 오라클 연산 적용
         for (j, est_qubit) in enumerate(estimation_reg[:]):
-            q_idx = phase_est_cq.find_bit(est_qubit).index #QuantumCircuit에서 해당 큐비트의 인덱스를 찾습니다.
             control_oracle_cq = QuantumCircuit(oracle.num_qubits)
             for _ in range(0,2**j):
-                control_oracle_cq.append(oracle, [oracle_reg]) # 2^j번 오라클 연산 적용
+                control_oracle_cq.append(oracle, list(range(oracle.num_qubits))) # 2^j번 오라클 연산 적용
             phase_est_cq.append(
                 control_oracle_cq.control(label='c_oracle'),
-                [phase_est_cq[q_idx], oracle_reg]
+                [est_qubit, *oracle_reg]
             )
 
         # 역 양자 푸리에 변환을 통한 최종 위상 추정
         phase_est_cq.append(
             self.qft.build_inverse_gate(label='iqft'),
-            [estimation_reg]
+            list(estimation_reg)
         )
 
         return phase_est_cq

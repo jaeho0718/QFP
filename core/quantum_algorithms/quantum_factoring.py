@@ -16,15 +16,25 @@ logger = logging.getLogger(__name__)
 
 class QuantumFactoringAlgorithm(FactoringAlgorithm):
 
-    def __init__(self, maximum_bits: int, phase_threshold):
+    def __init__(
+            self,
+            maximum_bits: int,
+            phase_threshold,
+            simulator: bool = False,
+            circuit_observer: Optional[Callable[[int, int, QuantumCircuit], None]] = None,
+    ):
         """
         쇼어의 알고리즘을 이용하여 양자회로를 통해
         :param maximum_bits:
         :param phase_threshold: 수치적 정밀도 한계 내에서 0이 아닌 유의미한 회전으로 간주되는 RZ게이트의 최소 회전값. 이 임계값보다 작은 회전은 연산 효율화를 위해 무시됩니다.
+        :param simulator: 로컬 시뮬레이터(AerSimulator) 사용 여부. False이면 IBM QPU.
+        :param circuit_observer: 위수 탐색용 양자회로가 생성될 때마다 호출되는 콜백. (a, N, qc) 를 받는다.
         """
         self.maximum_bits = maximum_bits
         self.quantum_runtime = QuantumRuntime()
         self.phase_threshold = phase_threshold
+        self.simulator = simulator
+        self.circuit_observer = circuit_observer
         self._result_reg_name = 'result_reg'
 
     def _build_phi_add_circuit(self, base_qubits: int, a: int)->QuantumCircuit:
@@ -93,22 +103,22 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
         msb_reg_idx = qc.find_bit(target_reg[0]).index
 
         # b+a값이 N보다 클 수 있으므로 b+a-N 수행
-        qc.append(phi_sub_N_gate, [target_reg])
+        qc.append(phi_sub_N_gate, list(target_reg))
         # MSB 비트의 확인을 위해 Ancilla qubit과 얽힘 생성
-        qc.append(iqft_gate, [target_reg])
+        qc.append(iqft_gate, list(target_reg))
         qc.cx(msb_reg_idx, anc_reg)
-        qc.append(qft_gate, [target_reg])
+        qc.append(qft_gate, list(target_reg))
         # Ancilla qubit 값이 1이면 target_reg값이 N 보다 작다는 것이므로 다시 복구
-        qc.append(c_phi_add_N_gate, [anc_reg, target_reg])
+        qc.append(c_phi_add_N_gate, [*anc_reg, *target_reg])
 
         # Ancilla qubit를 기존 값으로 다시 되돌림
-        qc.append(c_phi_sub_a_gate, [ctrl_reg, target_reg])
-        qc.append(iqft_gate, [target_reg])
+        qc.append(c_phi_sub_a_gate, [*ctrl_reg, *target_reg])
+        qc.append(iqft_gate, list(target_reg))
         qc.x(msb_reg_idx)
         qc.cx(msb_reg_idx, anc_reg)
         qc.x(msb_reg_idx)
-        qc.append(qft_gate, [target_reg])
-        qc.append(c_phi_add_a_gate, [ctrl_reg, target_reg])
+        qc.append(qft_gate, list(target_reg))
+        qc.append(c_phi_add_a_gate, [*ctrl_reg, *target_reg])
 
         return qc
 
@@ -123,13 +133,13 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
         iqft_gate = qft_builder.build_inverse_gate(label='iqft')
         qft_gate = qft_builder.build_gate(label='qft')
 
-        qc.append(qft_gate, [target_reg])
+        qc.append(qft_gate, list(target_reg))
         qc.compose(
             self._build_phi_mod_add_circuit(base_qubits, a, N),
-            [ctrl_reg, target_reg, anc_reg],
+            [*ctrl_reg, *target_reg, *anc_reg],
             inplace=True
         )
-        qc.append(iqft_gate, [target_reg])
+        qc.append(iqft_gate, list(target_reg))
         return qc
 
     def _build_modular_gate(self, a: int, N: int) -> Gate:
@@ -158,7 +168,7 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
             qc_mod_add_circuit = self._build_control_mod_add_circuit(temp_reg.size, partial, N)
             oracle_gate.compose(
                 qc_mod_add_circuit,
-                qubits=[input_reg[idx], temp_reg, ancilla_reg[0]],
+                qubits=[input_reg[idx], *temp_reg, ancilla_reg[0]],
                 inplace=True
             )
 
@@ -177,7 +187,7 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
             qc_mod_add__inverse_circuit = self._build_control_mod_add_circuit(temp_reg.size, partial, N).inverse()
             oracle_gate.compose(
                 qc_mod_add__inverse_circuit,
-                qubits=[input_reg[idx], temp_reg, ancilla_reg[0]],
+                qubits=[input_reg[idx], *temp_reg, ancilla_reg[0]],
                 inplace=True
             )
 
@@ -240,7 +250,7 @@ class QuantumFactoringAlgorithm(FactoringAlgorithm):
 
         logger.debug('양자회로가 생성되어 실행됩니다.')
 
-        (metric, result) = self.quantum_runtime.run([qc], simulator=False, shots=1000)[0]
+        (metric, result) = self.quantum_runtime.run([qc], simulator=self.simulator, shots=1000)[0]
 
         logger.debug('실행이 완료되었습니다.')
         usage_seconds = metric.get('usage', {}).get('seconds')

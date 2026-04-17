@@ -14,7 +14,7 @@ class FactoringAlgorithm(ABC):
         :param b:
         :return:
         '''
-        return np.gcd(a, b)
+        return int(np.gcd(a, b))
 
     @staticmethod
     def get_bits_cnt(n: int)->int:
